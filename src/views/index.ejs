@@ -46,9 +46,29 @@ Description:
         // 1) Grab #chat, #message-template, and #loading-status.
         //    Store the starting offset from chat.dataset.nextOffset as a Number in nextOffset.
         //    Create isLoading (false) and hasMore (true).
+        const chat = document.querySelector("#chat");
+        const template = document.querySelector("#message-template");
+        const loadingStatus = document.querySelector("#loading-status");
+
+        let nextOffset = Number(chat.dataset.nextOffset);
+        let isLoading = false;
+        let hasMore = true;
 
         // 2) Write a function named addMessage(message) that copies the template,
         //    fills in the avatar, username, time, and content, and appends it to #chat.
+        function addMessage(message) {
+            const copy = template.content.cloneNode(true);
+
+            const avatar = copy.querySelector(".avatar");
+            avatar.src = "/img.default-avatar.svg";
+            avatar.alt = message.sender;
+
+            copy.querySelector(".username").textContent = message.sender;
+            copy.querySelector(".sent-at").textContent = new Date(message.sent_at).toLocaleString();
+            copy.querySelector(".content").textContent = message.body;
+
+            chat.appendChild(copy)
+        }
 
         // 3) Write an async function named loadMoreMessages() that:
         //    - stops right away if isLoading is true or hasMore is false
@@ -58,9 +78,38 @@ Description:
         //    - updates nextOffset and hasMore from the response
         //    - shows "You've reached the end of the chat." when hasMore is false, otherwise clears the status
         //    - sets isLoading back to false
+        async function loadMoreMessages() {
+            if (isLoading || !hasMore) return;
+
+            isLoading = true;
+            loadingStatus.textContent = "Loading more messages...";
+
+            try {
+                const response = await fetch(`/api/messages?offset=${nextOffset}&limit=10`);
+                if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+
+                const data = await response.json();
+                data.messages.forEach(addMessage);
+
+                nextOffset = data.nextOffset;
+                hasMore = data.hasMore;
+                loadingStatus.textContent = hasMore ? "" : "You've reached the end of the chat.";
+            } catch (err) {
+                console.error(err);
+                loadingStatus.textContent = "Could not load messages.";
+            } finally {
+                isLoading = false;
+            }
+        }
 
         // 4) Listen for "scroll" on #chat. When the user is within 100px of the bottom (the refresh point),
         //    call loadMoreMessages().
+        chat.addEventListener("scroll", () => {
+            const distanceFromBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight;
+            if (distanceFromBottom < 100) {
+                loadMoreMessages();
+            }
+        })
 
     </script>
 </body>
